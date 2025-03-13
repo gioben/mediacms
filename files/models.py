@@ -1464,14 +1464,16 @@ def media_file_delete(sender, instance, **kwargs):
 
 
 @receiver(m2m_changed, sender=Media.category.through)
-def media_m2m(sender, instance, **kwargs):
+def media_m2m_category(sender, instance, **kwargs):
     if instance.category.all():
         for category in instance.category.all():
             category.update_category_media()
+
+@receiver(m2m_changed, sender=Media.tags.through)
+def media_m2m_tag(sender, instance, **kwargs):
     if instance.tags.all():
         for tag in instance.tags.all():
             tag.update_tag_media()
-
 
 @receiver(post_save, sender=Encoding)
 def encoding_file_save(sender, instance, created, **kwargs):

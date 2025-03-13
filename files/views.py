@@ -519,7 +519,7 @@ class MediaDetail(APIView):
             related_media = related_media_serializer.data
         ret = serializer.data
 
-        # update rattings info with user specific ratings
+        # update ratings info with user specific ratings
         # eg user has already rated for this media
         # this only affects user rating and only if enabled
         if settings.ALLOW_RATINGS and ret.get("ratings_info") and not request.user.is_anonymous:
@@ -601,6 +601,9 @@ class MediaDetail(APIView):
             openapi.Parameter(name="description", in_=openapi.IN_FORM, type=openapi.TYPE_STRING, required=False, description="description"),
             openapi.Parameter(name="title", in_=openapi.IN_FORM, type=openapi.TYPE_STRING, required=False, description="title"),
             openapi.Parameter(name="media_file", in_=openapi.IN_FORM, type=openapi.TYPE_FILE, required=False, description="media_file"),
+            openapi.Parameter(name="tags", in_=openapi.IN_FORM, type=openapi.TYPE_STRING, required=False, description="tags"),
+            openapi.Parameter(name="categories", in_=openapi.IN_FORM, type=openapi.TYPE_STRING, required=False, description="categories"),
+            openapi.Parameter(name="create_date", in_=openapi.IN_FORM, type=openapi.TYPE_INTEGER, required=False, description="create_date"),
         ],
         tags=['Media'],
         operation_summary='Update Media',
@@ -614,6 +617,33 @@ class MediaDetail(APIView):
             return media
         serializer = MediaSerializer(media, data=request.data, context={"request": request})
         if serializer.is_valid():
+            if request.data.get("create_date"):
+                media.add_date = datetime.fromtimestamp(int(request.data.get("create_date")))
+            if request.data.get("categories"):
+                cats = request.data.get("categories").split(",")
+                cat_objects = []
+                # validate cats first
+                for cat in cats:
+                    if cat:
+                        try:
+                            cat = Category.objects.get(title=cat)
+                            cat_objects.append(cat)
+                        except Category.DoesNotExist:
+                            return Response("Unknown Category", status=status.HTTP_400_BAD_REQUEST)
+                for cat in cat_objects:
+                    if cat not in media.category.all():
+                        media.category.add(cat)                    
+            if request.data.get("tags"):
+                for tag in request.data.get("tags").split(","):
+                    tag = get_alphanumeric_only(tag)
+                    tag = tag[:99]
+                    if tag:
+                        try:
+                            tag = Tag.objects.get(title=tag)
+                        except Tag.DoesNotExist:
+                            tag = Tag.objects.create(title=tag, user=request.user)
+                        if tag not in media.tags.all():
+                            media.tags.add(tag)   
             serializer.save(user=request.user)
             # no need to update the media file itself, only the metadata
             # if request.data.get('media_file'):
@@ -621,7 +651,7 @@ class MediaDetail(APIView):
             #    serializer.save(user=request.user, media_file=media_file)
             # else:
             #    serializer.save(user=request.user)
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
+            return Response(serializer.data, status=status.HTTP_200_OK)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     @swagger_auto_schema(

@@ -37,7 +37,6 @@ class MediaSerializer(serializers.ModelSerializer):
         read_only_fields = (
             "friendly_token",
             "user",
-            "add_date",
             "media_type",
             "state",
             "duration",
